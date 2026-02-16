@@ -35,7 +35,7 @@ This server provides a secure, efficient bridge between AI assistants and Postgr
 ### From Source
 
 ```bash
-git clone https://github.com/yourusername/pg-mcp.git
+git clone https://github.com/sheldonzipingchen/pg-mcp.git
 cd pg-mcp
 make build
 ```
@@ -52,7 +52,7 @@ cp bin/pgmcp /usr/local/bin/pgmcp  # or your preferred path
 ### Using Go Install
 
 ```bash
-go install github.com/yourusername/pg-mcp/cmd/pgmcp@latest
+go install github.com/sheldonzipingchen/pg-mcp/cmd/pgmcp@latest
 ```
 
 **macOS Users**: After building, the binary is automatically signed. If you manually build without make, sign it with:
@@ -332,7 +332,7 @@ Contributions are welcome! Please open an issue or submit a pull request.
 
 ## Support
 
-For issues and questions, please use the [GitHub Issues](https://github.com/yourusername/pg-mcp/issues).
+For issues and questions, please use the [GitHub Issues](https://github.com/sheldonzipingchen/pg-mcp/issues).
 
 ---
 
