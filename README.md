@@ -1,28 +1,36 @@
 # PostgreSQL MCP Server
 
-A production-ready [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI assistants (like Claude) to securely interact with PostgreSQL databases.
+> A production-ready [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI assistants (like Claude) to securely interact with PostgreSQL databases.
+
+## Overview
+
+This server provides a secure, efficient bridge between AI assistants and PostgreSQL databases. It uses stdio transport for communication and implements comprehensive security controls to protect your data while enabling powerful database interactions.
 
 ## Features
 
-- **Secure Database Access**: Configurable read-only mode (default: enabled)
-- **Schema Inspection**: Browse tables, columns, constraints, indexes, and relationships
-- **Query Execution**: Run SELECT queries with parameterized statements
-- **Resource-Based Discovery**: Expose database schema as MCP resources
-- **Security Controls**: Schema access control, query timeouts, row limits
-- **Connection Pooling**: Efficient connection management with health checks
+### Core Capabilities
+- **Secure Database Access** – Configurable read-only mode (enabled by default)
+- **Schema Inspection** – Browse tables, columns, constraints, indexes, and relationships
+- **Query Execution** – Run SELECT queries with parameterized statements
+- **Connection Pooling** – Efficient connection management with health checks
+- **Security Controls** – Schema access control, query timeouts, row limits
 
-## Security
-
-This server is designed with security as the top priority:
-
-- **Read-Only by Default**: Only SELECT queries are allowed unless explicitly enabled
-- **SQL Injection Protection**: Parameterized queries and input sanitization
-- **Schema Access Control**: Whitelist/blacklist schemas for fine-grained access
-- **Query Timeouts**: Prevent long-running queries from blocking
-- **Row Limits**: Maximum row limits to prevent large result sets
-- **Connection Security**: SSL/TLS support for database connections
+### MCP Tools
+| Tool | Description |
+|------|-------------|
+| `read_query` | Execute read-only SELECT queries |
+| `execute_query` | Execute any SQL query (writes require disabling read-only mode) |
+| `list_tables` | List all tables in the database or a specific schema |
+| `describe_table` | Get detailed schema information about a table |
+| `get_table_info` | Get comprehensive info including schema and sample data |
+| `list_schemas` | List all accessible schemas |
 
 ## Installation
+
+### Prerequisites
+- Go 1.21 or later
+- PostgreSQL database access
+- (macOS only) Xcode Command Line Tools for code signing
 
 ### From Source
 
@@ -34,10 +42,22 @@ make build
 
 The binary will be created at `bin/pgmcp`.
 
-### Using Go
+### Install to System Path
+
+```bash
+make build
+cp bin/pgmcp /usr/local/bin/pgmcp  # or your preferred path
+```
+
+### Using Go Install
 
 ```bash
 go install github.com/yourusername/pg-mcp/cmd/pgmcp@latest
+```
+
+**macOS Users**: After building, the binary is automatically signed. If you manually build without make, sign it with:
+```bash
+codesign --force --deep -s - /path/to/pgmcp
 ```
 
 ## Configuration
@@ -47,19 +67,30 @@ Configuration is loaded from environment variables (recommended) or a YAML confi
 ### Environment Variables
 
 ```bash
-# Required
+# Database Connection (Required)
 PGMCP_DB_HOST=localhost
 PGMCP_DB_PORT=5432
 PGMCP_DB_USER=postgres
-PGMCP_DB_PASSWORD=secret
+PGMCP_DB_PASSWORD=your_password
 PGMCP_DB_NAME=mydb
 
-# Optional (defaults shown)
-PGMCP_DB_SSLMODE=disable
-PGMCP_SECURITY_READONLY=true    # Set to false to enable write operations
-PGMCP_SECURITY_MAX_ROWS=1000    # Maximum rows per query (max: 10000)
-PGMCP_SECURITY_QUERY_TIMEOUT=30 # Query timeout in seconds
-PGMCP_LOG_LEVEL=info
+# Connection Options (Optional)
+PGMCP_DB_SSLMODE=disable              # Options: disable, require, verify-ca, verify-full
+PGMCP_DB_MAX_CONNS=10                 # Connection pool size
+PGMCP_DB_MIN_CONNS=1
+PGMCP_DB_CONNECT_TIMEOUT=10           # Connection timeout in seconds
+
+# Security Settings (Optional)
+PGMCP_SECURITY_READONLY=true          # Allow only SELECT queries
+PGMCP_SECURITY_MAX_ROWS=1000          # Max rows per query (max: 10000)
+PGMCP_SECURITY_QUERY_TIMEOUT=30       # Query timeout in seconds
+PGMCP_SECURITY_ALLOWED_SCHEMAS=public,analytics
+PGMCP_SECURITY_DENIED_SCHEMAS=pg_catalog,information_schema
+
+# Logging (Optional)
+PGMCP_LOG_LEVEL=info                  # debug, info, warn, error, fatal
+PGMCP_LOG_FORMAT=json                 # json or text
+PGMCP_LOG_OUTPUT=stderr               # stderr or file path
 ```
 
 ### Configuration File
@@ -74,6 +105,9 @@ database:
   password: ""
   database: mydb
   sslmode: disable
+  max_conns: 10
+  min_conns: 1
+  connect_timeout: 10
 
 security:
   readonly: true
@@ -85,14 +119,12 @@ security:
 logging:
   level: info
   format: json
-  output: stdout
+  output: stderr
 ```
 
 See [configs/config.yaml.example](configs/config.yaml.example) for all options.
 
 ## Claude Desktop Setup
-
-To use this MCP server with Claude Desktop, add it to your Claude Desktop configuration:
 
 ### macOS
 
@@ -102,14 +134,15 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 {
   "mcpServers": {
     "postgres": {
-      "command": "/path/to/pg-mcp/bin/pgmcp",
+      "command": "/usr/local/bin/pgmcp",
       "env": {
         "PGMCP_DB_HOST": "localhost",
         "PGMCP_DB_PORT": "5432",
         "PGMCP_DB_USER": "readonly_user",
-        "PGMCP_DB_PASSWORD": "your_password",
+        "PGMCP_DB_PASSWORD": "your_secure_password",
         "PGMCP_DB_NAME": "mydb",
-        "PGMCP_SECURITY_READONLY": "true"
+        "PGMCP_SECURITY_READONLY": "true",
+        "PGMCP_LOG_LEVEL": "info"
       }
     }
   }
@@ -120,31 +153,20 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 Edit `%APPDATA%\Claude\claude_desktop_config.json` with the same format.
 
-## Available Tools
+**Note**: On Windows, use backslashes for paths or forward slashes with proper escaping.
 
-### `read_query`
-Execute a read-only SELECT query.
+## Usage Examples
 
-```json
-{
-  "sql": "SELECT * FROM users WHERE active = $1",
-  "params": [true],
-  "max_rows": 100
-}
-```
-
-### `execute_query`
-Execute any SQL query (write operations require `SECURITY_READONLY=false`).
+### Query Data
 
 ```json
 {
-  "sql": "SELECT count(*) FROM orders WHERE created_at > $1",
-  "params": ["2024-01-01"]
+  "sql": "SELECT * FROM users WHERE active = $1 LIMIT 10",
+  "params": [true]
 }
 ```
 
-### `list_tables`
-List all tables in the database or a specific schema.
+### List Tables
 
 ```json
 {
@@ -152,8 +174,7 @@ List all tables in the database or a specific schema.
 }
 ```
 
-### `describe_table`
-Get detailed schema information about a specific table.
+### Describe Table
 
 ```json
 {
@@ -162,24 +183,14 @@ Get detailed schema information about a specific table.
 }
 ```
 
-### `get_table_info`
-Get comprehensive information including sample data.
+### Get Table Info with Sample Data
 
 ```json
 {
-  "table_name": "users",
+  "table_name": "orders",
   "schema": "public"
 }
 ```
-
-### `list_schemas`
-List all accessible schemas.
-
-## Available Resources
-
-- `database://schema` - Complete schema information
-- `database://tables` - List of all tables with metadata
-- `database://connection` - Connection status and configuration
 
 ## Development
 
@@ -213,6 +224,12 @@ make fmt
 make lint
 ```
 
+### Build for Multiple Platforms
+
+```bash
+make build-all
+```
+
 ## Project Structure
 
 ```
@@ -232,21 +249,78 @@ pg-mcp/
 
 ## Security Best Practices
 
-1. **Use Read-Only Users**: Create a dedicated database user with SELECT-only permissions
-2. **Enable Read-Only Mode**: Keep `PGMCP_SECURITY_READONLY=true` unless write access is needed
-3. **Limit Schema Access**: Use `PGMCP_SECURITY_ALLOWED_SCHEMAS` to restrict access
-4. **Set Row Limits**: Configure `PGMCP_SECURITY_MAX_ROWS` to prevent large result sets
-5. **Use SSL**: Set `PGMCP_DB_SSLMODE=require` for encrypted connections
+### 1. Use Read-Only Database Users
 
-### Creating a Read-Only User
+Create a dedicated user with minimal permissions:
 
 ```sql
-CREATE USER readonly_user WITH PASSWORD 'secure_password';
-GRANT CONNECT ON DATABASE mydb TO readonly_user;
-GRANT USAGE ON SCHEMA public TO readonly_user;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO readonly_user;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO readonly_user;
+CREATE USER mcp_readonly WITH PASSWORD 'secure_password';
+GRANT CONNECT ON DATABASE mydb TO mcp_readonly;
+GRANT USAGE ON SCHEMA public TO mcp_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO mcp_readonly;
 ```
+
+### 2. Enable Read-Only Mode
+
+Keep `PGMCP_SECURITY_READONLY=true` unless write access is absolutely necessary.
+
+### 3. Limit Schema Access
+
+Use `PGMCP_SECURITY_ALLOWED_SCHEMAS` to restrict access to specific schemas only.
+
+```bash
+PGMCP_SECURITY_ALLOWED_SCHEMAS=public,analytics
+```
+
+### 4. Set Row Limits
+
+Configure `PGMCP_SECURITY_MAX_ROWS` to prevent large result sets.
+
+```bash
+PGMCP_SECURITY_MAX_ROWS=1000
+```
+
+### 5. Use SSL Connections
+
+For remote databases, always use SSL:
+
+```bash
+PGMCP_DB_SSLMODE=require
+```
+
+## Troubleshooting
+
+### macOS: "Killed: 9" Error
+
+If the process is killed immediately on macOS, the binary needs to be signed:
+
+```bash
+codesign --force --deep -s - /path/to/pgmcp
+```
+
+The Makefile automatically signs binaries during build.
+
+### Connection Failures
+
+1. Verify database credentials and host
+2. Check firewall rules
+3. Ensure the database allows remote connections
+4. Review PostgreSQL `pg_hba.conf` settings
+
+### Permission Errors
+
+1. Verify the database user has necessary privileges
+2. Check schema access permissions
+3. Review `ALLOWED_SCHEMAS` configuration
+
+### Enable Debug Logging
+
+```bash
+PGMCP_LOG_LEVEL=debug
+```
+
+Logs are written to stderr by default and won't interfere with MCP protocol communication.
 
 ## License
 
@@ -259,3 +333,7 @@ Contributions are welcome! Please open an issue or submit a pull request.
 ## Support
 
 For issues and questions, please use the [GitHub Issues](https://github.com/yourusername/pg-mcp/issues).
+
+---
+
+**Built with** [mcp-go](https://github.com/mark3labs/mcp-go) • **Powered by** [pgx](https://github.com/jackc/pgx)
