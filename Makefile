@@ -25,6 +25,9 @@ $(BUILD_DIR)/$(BINARY_NAME): $(GO_FILES)
 	@mkdir -p $(BUILD_DIR)
 	go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME) ./$(CMD_DIR)
 	@echo "Build complete: $(BUILD_DIR)/$(BINARY_NAME)"
+	@echo "Signing binary for macOS..."
+	@codesign --force --deep -s - $(BUILD_DIR)/$(BINARY_NAME) 2>/dev/null || true
+	@echo "Code signing complete"
 
 # Install the binary
 .PHONY: install
@@ -143,8 +146,10 @@ build-all: clean
 	GOOS=linux GOARCH=arm64 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-arm64 ./$(CMD_DIR)
 	@echo "Building for darwin/amd64..."
 	GOOS=darwin GOARCH=amd64 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 ./$(CMD_DIR)
+	codesign --force --deep -s - $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 2>/dev/null || true
 	@echo "Building for darwin/arm64..."
 	GOOS=darwin GOARCH=arm64 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 ./$(CMD_DIR)
+	codesign --force --deep -s - $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 2>/dev/null || true
 	@echo "Building for windows/amd64..."
 	GOOS=windows GOARCH=amd64 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe ./$(CMD_DIR)
 	@echo "Cross-platform builds complete"

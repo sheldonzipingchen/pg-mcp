@@ -69,8 +69,8 @@ type Logger struct {
 
 // New creates a new logger from configuration
 func New(cfg *config.LoggingConfig) (*Logger, error) {
-	output := os.Stdout
-	if cfg.Output != "stdout" && cfg.Output != "" {
+	output := os.Stderr
+	if cfg.Output != "stdout" && cfg.Output != "stderr" && cfg.Output != "" {
 		file, err := os.OpenFile(cfg.Output, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 		if err != nil {
 			return nil, fmt.Errorf("failed to open log file: %w", err)
@@ -91,7 +91,7 @@ func NewWithDefaults() *Logger {
 	return &Logger{
 		level:    InfoLevel,
 		format:   "json",
-		output:   os.Stdout,
+		output:   os.Stderr,
 		minLevel: InfoLevel,
 	}
 }
