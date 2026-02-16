@@ -1,0 +1,56 @@
+# PostgreSQL MCP Server Configuration Example
+# This file demonstrates the available configuration options
+# Configuration priority: Environment Variables > Config File > Defaults
+
+database:
+  # PostgreSQL connection settings
+  host: localhost
+  port: 5432
+  user: postgres
+  password: ""
+  database: mydb
+  sslmode: disable  # Options: disable, require, verify-ca, verify-full
+
+  # Connection pool settings
+  max_conns: 10      # Maximum number of connections in the pool
+  min_conns: 1       # Minimum number of connections to maintain
+  max_conn_idle: 300  # Maximum time a connection can be idle (seconds)
+  max_conn_lifetime: 3600  # Maximum time a connection can be reused (seconds)
+  connect_timeout: 10  # Timeout for establishing connections (seconds)
+
+security:
+  # SECURITY: READ-ONLY MODE (default: true)
+  # When true, only SELECT queries are allowed
+  # When false, write operations (INSERT, UPDATE, DELETE) are permitted
+  readonly: true
+
+  # Maximum rows to return from SELECT queries
+  max_rows: 1000  # Maximum allowed: 10000
+
+  # Query timeout in seconds
+  query_timeout: 30
+
+  # Schema access control
+  # Leave empty to allow all schemas (except system schemas)
+  # Specify schemas to whitelist access
+  allowed_schemas: []  # Example: ["public", "analytics", "reporting"]
+
+  # Blacklisted schemas (always denied)
+  denied_schemas:
+    - pg_catalog
+    - information_schema
+
+logging:
+  # Log level: debug, info, warn, error, fatal
+  level: info
+
+  # Log format: json or text
+  format: json
+
+  # Log output: stdout, stderr, or file path
+  output: stdout
+
+server:
+  name: "PostgreSQL MCP Server"
+  version: "1.0.0"
+  description: "MCP server for PostgreSQL database access"
